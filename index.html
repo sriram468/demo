@@ -6,7 +6,7 @@
   <title>Your Eyes</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #050404;
@@ -42,7 +42,6 @@
       touch-action: none;
     }
 
-    /* Subtle ambient vignette over the viewport */
     .vignette {
       position: fixed;
       inset: 0;
@@ -56,7 +55,6 @@
       z-index: 2;
     }
 
-    /* Minimal floating typography */
     .header {
       position: fixed;
       top: clamp(24px, 6vh, 52px);
@@ -87,7 +85,6 @@
       color: var(--muted);
     }
 
-    /* Mode switcher + optional music button */
     .controls {
       position: fixed;
       bottom: clamp(20px, 5vh, 42px);
@@ -132,7 +129,6 @@
       box-shadow: inset 0 0 0 1px rgba(232, 199, 150, 0.28);
     }
 
-    /* Subtle hint for touch/hover interaction */
     .hint {
       position: fixed;
       bottom: clamp(72px, 11vh, 96px);
@@ -150,7 +146,6 @@
       animation: fadeHint 4.5s ease forwards 1.6s;
     }
 
-    /* Only appears if the image file isn't found or opened locally via file:// */
     .fallback {
       position: fixed;
       inset: 0;
@@ -210,14 +205,8 @@
     }
 
     @keyframes fadeUp {
-      from {
-        opacity: 0;
-        transform: translate(-50%, 10px);
-      }
-      to {
-        opacity: 1;
-        transform: translate(-50%, 0);
-      }
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
     }
 
     @keyframes fadeHint {
@@ -265,9 +254,9 @@
     // QUICK CUSTOMIZATION
     // ============================================================
     const CONFIG = {
-      imagePath: "image.jpeg", // Upload this exact filename beside index.html
-      rotationDeg: 90,             // 90 turns the reference image upright
-      defaultMode: "text",         // "text" | "particles" | "cinema"
+      imagePath: "image.jpeg",
+      rotationDeg: -90,            // -90 turns the reference image upright
+      defaultMode: "cinema",       // "cinema" (video ASCII reveal) | "text" | "particles"
       title: "Your Eyes",
       subtitle: "quiet words, louder glances",
       audioPath: "",               // Optional: e.g., "song.mp3" in the same repo
@@ -275,10 +264,11 @@
         "in your eyes I found my calm • " +
         "every glance stays a little longer • " +
         "soft light, quiet gravity • " +
-        "some art doesn't need a frame • "
+        "some art doesn't need a frame • ",
+      // ASCII ramp ordered dark -> bright (matches the high-contrast video aesthetic)
+      asciiChars: " .:-=+*#%@"
     };
 
-    // Apply titles from config
     document.getElementById("titleText").textContent = CONFIG.title;
     document.getElementById("subtitleText").textContent = CONFIG.subtitle;
     document.getElementById("expectedName").textContent = CONFIG.imagePath;
@@ -292,7 +282,6 @@
     const audioBtn = document.getElementById("audioBtn");
     const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
 
-    // Optional background audio toggle
     if (CONFIG.audioPath) {
       audioEl.src = CONFIG.audioPath;
       audioBtn.style.display = "inline-block";
@@ -313,20 +302,13 @@
     let startTime = performance.now();
     let imageReady = false;
 
-    // Rotated full-resolution offscreen image
     const rotCanvas = document.createElement("canvas");
     const rotCtx = rotCanvas.getContext("2d");
-
-    // Layout rectangle of the fitted image on screen
     const frame = { x: 0, y: 0, w: 0, h: 0 };
 
-    // Cached pixel data for Text mode
-    let textGrid = { cols: 0, rows: 0, cellW: 0, cellH: 0, fontSize: 10, pixels: null };
-
-    // Cached particles for Particles mode
+    let textGrid = { cols: 0, rows: 0, cellW: 0, cellH: 0, fontSize: 10, pixels: null, seeds: [] };
     let particles = [];
 
-    // Ambient floating dust motes
     const dust = Array.from({ length: 46 }, () => ({
       x: Math.random(),
       y: Math.random(),
@@ -337,9 +319,7 @@
       alpha: 0.14 + Math.random() * 0.32
     }));
 
-    // Pointer state (mouse or touch)
     const pointer = { x: -9999, y: -9999, active: false };
-
     function updatePointer(clientX, clientY) {
       pointer.x = clientX;
       pointer.y = clientY;
@@ -406,7 +386,6 @@
       rotCtx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
       rotCtx.restore();
 
-      // Verify pixel readability (catches local file:// CORS tainting)
       const probe = document.createElement("canvas");
       probe.width = 4;
       probe.height = 4;
@@ -424,7 +403,6 @@
 
     function computeFrame() {
       const imgAspect = rotCanvas.width / rotCanvas.height;
-      // Fit slightly larger on narrow mobile screens so both eyes fill the center richly
       const maxW = width * (width < 640 ? 1.04 : 0.92);
       const maxH = height * 0.72;
 
@@ -451,11 +429,16 @@
     }
 
     function buildTextGrid() {
-      const targetCols = width < 520 ? 78 : width < 960 ? 112 : 142;
+      const targetCols = width < 520 ? 84 : width < 960 ? 124 : 158;
       const cellW = frame.w / targetCols;
       const fontSize = Math.max(6.2, Math.min(11.5, cellW * 1.48));
-      const cellH = Math.max(fontSize * 0.92, cellW * 1.16);
+      const cellH = Math.max(fontSize * 0.92, cellW * 1.15);
       const rows = Math.max(12, Math.floor(frame.h / cellH));
+
+      const seeds = new Float32Array(targetCols * rows);
+      for (let i = 0; i < seeds.length; i++) {
+        seeds[i] = Math.random();
+      }
 
       textGrid = {
         cols: targetCols,
@@ -463,7 +446,8 @@
         cellW,
         cellH,
         fontSize,
-        pixels: sampleCanvasPixels(targetCols, rows)
+        pixels: sampleCanvasPixels(targetCols, rows),
+        seeds
       };
     }
 
@@ -480,9 +464,8 @@
           const G = data[i + 1];
           const B = data[i + 2];
           const lum = 0.299 * R + 0.587 * G + 0.114 * B;
-          if (lum < 18) continue;
+          if (lum < 16) continue;
 
-          // Elliptical edge fade so particles melt into the black background
           const nx = (c / (cols - 1)) * 2 - 1;
           const ny = (r / (rows - 1)) * 2 - 1;
           const dist = nx * nx * 0.85 + ny * ny * 1.05;
@@ -549,9 +532,9 @@
     }
 
     function renderTextMode(elapsed) {
-      // Faint photographic base so fine iris catchlights & bindi stay crisp
+      // Slightly stronger photographic base so the mole, bindi & pupil catchlights remain razor-sharp
       ctx.save();
-      ctx.globalAlpha = 0.22;
+      ctx.globalAlpha = 0.28;
       ctx.drawImage(rotCanvas, frame.x, frame.y, frame.w, frame.h);
       ctx.restore();
       drawSoftFrameVignette();
@@ -582,7 +565,7 @@
 
           const ch = lyrics[charIndex % len];
           charIndex++;
-          if (ch === " " || lum < 0.055) continue;
+          if (ch === " " || lum < 0.045) continue;
 
           const nx = (c / (cols - 1)) * 2 - 1;
           const edge = nx * nx * 0.78 + ny * ny * 0.96;
@@ -601,7 +584,6 @@
             if (d < radius) hoverBoost = (1 - d / radius) * 0.55;
           }
 
-          // Bright catchlights inside the pupils sparkle pure white-gold
           const catchlight = lum > 0.76 ? 0.32 : 0;
           const alpha = Math.min(1, (Math.pow(lum, 0.84) * 0.95 + shimmer + hoverBoost + catchlight) * edgeFade);
 
@@ -639,4 +621,162 @@
         }
 
         p.vx *= damping;
-        p.v
+        p.vy *= damping;
+        p.x += p.vx;
+        p.y += p.vy;
+
+        ctx.globalAlpha = p.edgeAlpha;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function renderCinemaMode(elapsed) {
+      const { cols, rows, cellW, cellH, fontSize, pixels, seeds } = textGrid;
+      if (!pixels) return;
+
+      // Exact animation timing inspired by your reference video:
+      // 0.0s -> 1.8s: flickering static ASCII noise
+      // 1.8s -> 4.2s: cells smoothly resolve from left/center into the crisp eye portrait
+      // 4.2s+: held high-contrast ASCII art with subtle breathing glow
+      const noiseDuration = 1.6;
+      const revealDuration = 2.6;
+      const chars = CONFIG.asciiChars;
+      const charCount = chars.length;
+
+      // Gentle underlying photo fade-in once resolved so the mole, bindi & iris catchlights pop
+      const photoAlpha = Math.max(0, Math.min(0.24, ((elapsed - noiseDuration) / revealDuration) * 0.24));
+      if (photoAlpha > 0.005) {
+        ctx.save();
+        ctx.globalAlpha = photoAlpha;
+        ctx.drawImage(rotCanvas, frame.x, frame.y, frame.w, frame.h);
+        ctx.restore();
+        drawSoftFrameVignette();
+      }
+
+      ctx.font = `700 ${fontSize.toFixed(1)}px "JetBrains Mono", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const tick = Math.floor(elapsed * 22);
+      const radius = width < 520 ? 80 : 120;
+
+      for (let r = 0; r < rows; r++) {
+        const py = frame.y + (r + 0.5) * cellH;
+        const ny = (r / (rows - 1)) * 2 - 1;
+
+        for (let c = 0; c < cols; c++) {
+          const idx = r * cols + c;
+          const i = idx * 4;
+          const R = pixels[i];
+          const G = pixels[i + 1];
+          const B = pixels[i + 2];
+
+          // S-curve contrast boost so the dark mole, bindi, and bright pupil catchlights stay crisp
+          let lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255;
+          lum = Math.max(0, Math.min(1, (lum - 0.12) * 1.24));
+
+          const nx = (c / (cols - 1)) * 2 - 1;
+          const edge = nx * nx * 0.78 + ny * ny * 0.96;
+          if (edge > 1.12) continue;
+          const edgeFade = Math.max(0, Math.min(1, (1.12 - edge) * 2.4));
+
+          const cellDelay = noiseDuration + seeds[idx] * revealDuration;
+          const resolved = elapsed >= cellDelay;
+
+          let ch;
+          let alpha;
+          let colorStr;
+
+          if (!resolved) {
+            // Static ASCII scramble phase
+            const randIdx = Math.abs(Math.floor(Math.sin(idx * 12.9898 + tick * 78.233) * 43758.5453)) % charCount;
+            ch = chars[randIdx];
+            const flicker = 0.25 + ((randIdx / charCount) * 0.65);
+            alpha = flicker * edgeFade;
+            colorStr = `rgba(225, 215, 200, ${alpha.toFixed(3)})`;
+          } else {
+            // Resolved portrait phase
+            const cIdx = Math.min(charCount - 1, Math.floor(lum * charCount));
+            ch = chars[cIdx];
+            if (ch === " ") continue;
+
+            const px = frame.x + (c + 0.5) * cellW;
+            let hoverBoost = 0;
+            if (pointer.active) {
+              const d = Math.hypot(px - pointer.x, py - pointer.y);
+              if (d < radius) hoverBoost = (1 - d / radius) * 0.45;
+            }
+
+            const pulse = 0.92 + 0.08 * Math.sin(elapsed * 2.1 + r * 0.08);
+            const catchlight = lum > 0.78 ? 0.3 : 0;
+            alpha = Math.min(1, (Math.pow(lum, 0.78) * 0.98 * pulse + hoverBoost + catchlight) * edgeFade);
+
+            // Crisp silver-white ASCII blended softly with warm original color
+            const cr = Math.min(255, Math.round(lum * 225 + R * 0.22 + hoverBoost * 60));
+            const cg = Math.min(255, Math.round(lum * 218 + G * 0.20 + hoverBoost * 50));
+            const cb = Math.min(255, Math.round(lum * 206 + B * 0.16 + hoverBoost * 30));
+            colorStr = `rgba(${cr},${cg},${cb},${alpha.toFixed(3)})`;
+          }
+
+          ctx.fillStyle = colorStr;
+          ctx.fillText(ch, frame.x + (c + 0.5) * cellW, py);
+        }
+      }
+    }
+
+    function animate(now) {
+      const elapsed = (now - startTime) / 1000;
+      ctx.fillStyle = "#050404";
+      ctx.fillRect(0, 0, width, height);
+
+      if (imageReady) {
+        if (mode === "text") {
+          renderTextMode(elapsed);
+        } else if (mode === "particles") {
+          renderParticlesMode(elapsed);
+        } else if (mode === "cinema") {
+          renderCinemaMode(elapsed);
+        }
+      }
+
+      drawDust(elapsed);
+      requestAnimationFrame(animate);
+    }
+
+    // Fallback file picker if opened directly via file://
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => prepareRotatedImage(img);
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function loadDefaultImage() {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          prepareRotatedImage(img);
+        } catch (err) {
+          fallbackEl.classList.add("visible");
+        }
+      };
+      img.onerror = () => {
+        fallbackEl.classList.add("visible");
+      };
+      img.src = CONFIG.imagePath;
+    }
+
+    resize();
+    loadDefaultImage();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
