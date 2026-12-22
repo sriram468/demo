@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ASCII Eyes</title>
   <style>
     * {
@@ -14,7 +14,7 @@
       width: 100%;
       height: 100%;
       background: #000000;
-      color: #ffffff;
+      color: #f2f2f2;
       overflow: hidden;
       display: flex;
       align-items: center;
@@ -26,7 +26,6 @@
       width: 100vw;
       height: 100vh;
       background: #000000;
-      filter: grayscale(100%) contrast(1.15);
     }
   </style>
 </head>
@@ -35,7 +34,7 @@
 
   <script>
     const IMAGE_SRC = "./image.jpeg";
-    const ROTATE_CW_DEGREES = -90;
+    const ROTATE_CW_DEGREES = 90;
     const ASCII_RAMP = " .:-=+*#%@";
     const NOISE_CHARS = "@#%W$9876543210?!abc;:+=-,._ ";
 
@@ -45,8 +44,8 @@
     let sourceImg = null;
     let cols = 0;
     let rows = 0;
-    let cellW = 6;
-    let cellH = 7;
+    let cellW = 7;
+    let cellH = 8.5;
     let brightnessGrid = [];
     let revealThresholds = [];
     let startTime = 0;
@@ -69,7 +68,6 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const isLandscape = vw > vh;
 
       canvas.width = Math.floor(vw * dpr);
       canvas.height = Math.floor(vh * dpr);
@@ -77,11 +75,7 @@
       canvas.style.height = vh + "px";
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Slightly tighter cell size in landscape so detail stays sharp when scaled smaller
-      const targetCols = isLandscape
-        ? Math.max(110, Math.min(180, Math.floor(vw / 5.5)))
-        : Math.max(85, Math.min(140, Math.floor(vw / 6.0)));
-
+      const targetCols = Math.max(95, Math.min(180, Math.floor(vw / 6.5)));
       cellW = vw / targetCols;
       cellH = cellW * 1.18;
 
@@ -95,12 +89,11 @@
       const imgW = isRotated90 ? sourceImg.height : sourceImg.width;
       const imgH = isRotated90 ? sourceImg.width : sourceImg.height;
 
-      // Math.min fits the entire image cleanly inside the screen (no cropping in landscape)
-      const scale = Math.min(cols / imgW, rows / imgH) * 0.94;
+      const scale = Math.max(cols / imgW, rows / imgH);
       const drawW = sourceImg.width * scale;
       const drawH = sourceImg.height * scale;
 
-      sampleCtx.fillStyle = "#000000";
+      sampleCtx.fillStyle = "#000";
       sampleCtx.fillRect(0, 0, cols, rows);
       sampleCtx.save();
       sampleCtx.translate(cols / 2, rows / 2);
@@ -118,8 +111,8 @@
         const b = pixels[i * 4 + 2];
         let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
-        lum = Math.min(1, Math.max(0, (lum - 0.14) / 0.76));
-        lum = Math.pow(lum, 1.2);
+        lum = Math.min(1, Math.max(0, (lum - 0.12) / 0.78));
+        lum = Math.pow(lum, 1.15);
         brightnessGrid[i] = lum;
 
         const x = (i % cols) / cols - 0.5;
@@ -147,8 +140,8 @@
 
       const breathPhase = Math.max(0, elapsed - 3.5);
       const breathScaleY = 1 + Math.sin(breathPhase * 1.35) * 0.012;
-      const breathShiftY = Math.sin(breathPhase * 1.35) * 3.5;
-      const glanceX = Math.sin(breathPhase * 0.55) * Math.sin(breathPhase * 0.22) * 2.5;
+      const breathShiftY = Math.sin(breathPhase * 1.35) * 4.5;
+      const glanceX = Math.sin(breathPhase * 0.55) * Math.sin(breathPhase * 0.22) * 3.0;
 
       ctx.save();
       ctx.translate(vw / 2, vh / 2 + breathShiftY);
@@ -173,7 +166,7 @@
             const flick = Math.random();
             if (flick > 0.35) {
               const ch = NOISE_CHARS[Math.floor(Math.random() * noiseLen)];
-              const shade = Math.floor(150 + Math.random() * 105);
+              const shade = Math.floor(140 + Math.random() * 115);
               ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
               ctx.fillText(ch, x, y);
             }
@@ -183,7 +176,7 @@
 
             const charIdx = Math.min(rampLen, Math.floor(lum * rampLen));
             const ch = ASCII_RAMP[charIdx];
-            const shade = Math.floor(90 + lum * 165);
+            const shade = Math.floor(85 + lum * 170);
             ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
             ctx.fillText(ch, x, y);
           }
@@ -196,12 +189,6 @@
 
     window.addEventListener("resize", () => {
       if (sourceImg) setupGrid();
-    });
-
-    window.addEventListener("orientationchange", () => {
-      setTimeout(() => {
-        if (sourceImg) setupGrid();
-      }, 150);
     });
 
     window.addEventListener("click", () => {
